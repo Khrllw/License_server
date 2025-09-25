@@ -1,0 +1,48 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: license_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: license_server
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U license_user"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  licenseservice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: license_service
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: license_user
+      DATABASE_PASSWORD: license_pass
+      DATABASE_NAME: license_db
+      LICENSE_HMAC_SECRET: "4f9b8a1c2d3e5f67890abcd1234567890abcdef1234567890abcdef12345678"
+      CERT_FILE: "/app/tls/cert.pem"
+      KEY_FILE: "/app/tls/private.key"
+    ports:
+      - "8443:8443"
+    volumes:
+      - .:/app
+      - ./certs:/app/certs
+    command: ["./LicenseService"]
+
+volumes:
+  pgdata:

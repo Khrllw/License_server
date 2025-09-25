@@ -1,0 +1,334 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "Сервер лицензирования",
+        "title": "LicenseService API",
+        "contact": {
+            "name": "API Support",
+            "email": "support@example.com"
+        },
+        "version": "1.0.0"
+    },
+    "host": "localhost:8080",
+    "basePath": "/api/v1",
+    "paths": {
+        "/admin/generate": {
+            "post": {
+                "description": "Генерирует лицензию для системы",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Генерация лицензии",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Админ токен",
+                        "name": "X-Admin-Token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Данные для генерации лицензии",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.GenerateLicenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Сгенерированная лицензия",
+                        "schema": {
+                            "$ref": "#/definitions/models.GenerateLicenseResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Неверный формат запроса",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.IncorrectFormatError"
+                        }
+                    },
+                    "401": {
+                        "description": "Нет доступа",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.UnauthorizedError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.InternalServerError"
+                        }
+                    }
+                }
+            }
+        },
+        "/check": {
+            "post": {
+                "description": "Проверяет лицензионный ключ и количество используемых объектов",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Проверка лицензии",
+                "parameters": [
+                    {
+                        "description": "Данные для проверки лицензии",
+                        "name": "input",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.CheckLicenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Результат проверки лицензии",
+                        "schema": {
+                            "$ref": "#/definitions/models.CheckLicenseResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Неверный формат запроса",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.IncorrectFormatError"
+                        }
+                    },
+                    "404": {
+                        "description": "Лицензия не найдена",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.NotFoundError"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "$ref": "#/definitions/swagger.InternalServerError"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "models.CheckLicenseRequest": {
+            "type": "object",
+            "required": [
+                "current_count",
+                "license_key"
+            ],
+            "properties": {
+                "current_count": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "license_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.CheckLicenseResponse": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "type": "boolean"
+                },
+                "max_count": {
+                    "type": "integer"
+                },
+                "signature": {
+                    "description": "HMAC-SHA256",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "one of: active, expired, not_yet_valid, invalid_key",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.LicenseStatus"
+                        }
+                    ]
+                },
+                "valid_from": {
+                    "type": "string"
+                },
+                "valid_to": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.GenerateLicenseRequest": {
+            "type": "object",
+            "required": [
+                "contractor",
+                "licensed_object",
+                "max_count",
+                "system_name",
+                "valid_days"
+            ],
+            "properties": {
+                "contractor": {
+                    "type": "string"
+                },
+                "licensed_object": {
+                    "type": "string",
+                    "enum": [
+                        "machine"
+                    ]
+                },
+                "max_count": {
+                    "type": "integer"
+                },
+                "system_name": {
+                    "type": "string"
+                },
+                "valid_days": {
+                    "type": "integer"
+                },
+                "valid_from": {
+                    "description": "если не указано — используется now()",
+                    "type": "string"
+                }
+            }
+        },
+        "models.GenerateLicenseResponse": {
+            "type": "object",
+            "properties": {
+                "contractor": {
+                    "type": "string"
+                },
+                "license_key": {
+                    "type": "string"
+                },
+                "max_count": {
+                    "type": "integer"
+                },
+                "system_name": {
+                    "type": "string"
+                },
+                "valid_from": {
+                    "type": "string"
+                },
+                "valid_to": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.LicenseStatus": {
+            "type": "string",
+            "enum": [
+                "active",
+                "expired",
+                "not_yet_valid",
+                "invalid_key"
+            ],
+            "x-enum-varnames": [
+                "LicenseActive",
+                "LicenseExpired",
+                "LicenseNotYetValid",
+                "LicenseInvalidKey"
+            ]
+        },
+        "swagger.IncorrectFormatError": {
+            "type": "object",
+            "properties": {
+                "response": {
+                    "type": "object",
+                    "properties": {
+                        "code": {
+                            "type": "integer",
+                            "example": 400
+                        },
+                        "message": {
+                            "type": "string",
+                            "example": "Неверный формат запроса"
+                        }
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "example": "IncorrectFormatError"
+                }
+            }
+        },
+        "swagger.InternalServerError": {
+            "type": "object",
+            "properties": {
+                "response": {
+                    "type": "object",
+                    "properties": {
+                        "code": {
+                            "type": "integer",
+                            "example": 500
+                        },
+                        "message": {
+                            "type": "string",
+                            "example": "Внутренняя ошибка сервера"
+                        }
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "example": "InternalServerError"
+                }
+            }
+        },
+        "swagger.NotFoundError": {
+            "type": "object",
+            "properties": {
+                "response": {
+                    "type": "object",
+                    "properties": {
+                        "code": {
+                            "type": "integer",
+                            "example": 404
+                        },
+                        "message": {
+                            "type": "string",
+                            "example": "Данные не найдены"
+                        }
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "example": "NotFoundError"
+                }
+            }
+        },
+        "swagger.UnauthorizedError": {
+            "type": "object",
+            "properties": {
+                "response": {
+                    "type": "object",
+                    "properties": {
+                        "code": {
+                            "type": "integer",
+                            "example": 401
+                        },
+                        "message": {
+                            "type": "string",
+                            "example": "Нет доступа или неверный токен"
+                        }
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "example": "Unauthorized"
+                }
+            }
+        }
+    }
+}

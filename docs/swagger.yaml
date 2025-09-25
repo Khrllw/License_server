@@ -1,0 +1,225 @@
+basePath: /api/v1
+definitions:
+  models.CheckLicenseRequest:
+    properties:
+      current_count:
+        minimum: 0
+        type: integer
+      license_key:
+        type: string
+    required:
+    - current_count
+    - license_key
+    type: object
+  models.CheckLicenseResponse:
+    properties:
+      allowed:
+        type: boolean
+      max_count:
+        type: integer
+      signature:
+        description: HMAC-SHA256
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/models.LicenseStatus'
+        description: 'one of: active, expired, not_yet_valid, invalid_key'
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+    type: object
+  models.GenerateLicenseRequest:
+    properties:
+      contractor:
+        type: string
+      licensed_object:
+        enum:
+        - machine
+        type: string
+      max_count:
+        type: integer
+      system_name:
+        type: string
+      valid_days:
+        type: integer
+      valid_from:
+        description: если не указано — используется now()
+        type: string
+    required:
+    - contractor
+    - licensed_object
+    - max_count
+    - system_name
+    - valid_days
+    type: object
+  models.GenerateLicenseResponse:
+    properties:
+      contractor:
+        type: string
+      license_key:
+        type: string
+      max_count:
+        type: integer
+      system_name:
+        type: string
+      valid_from:
+        type: string
+      valid_to:
+        type: string
+    type: object
+  models.LicenseStatus:
+    enum:
+    - active
+    - expired
+    - not_yet_valid
+    - invalid_key
+    type: string
+    x-enum-varnames:
+    - LicenseActive
+    - LicenseExpired
+    - LicenseNotYetValid
+    - LicenseInvalidKey
+  swagger.IncorrectFormatError:
+    properties:
+      response:
+        properties:
+          code:
+            example: 400
+            type: integer
+          message:
+            example: Неверный формат запроса
+            type: string
+        type: object
+      status:
+        example: IncorrectFormatError
+        type: string
+    type: object
+  swagger.InternalServerError:
+    properties:
+      response:
+        properties:
+          code:
+            example: 500
+            type: integer
+          message:
+            example: Внутренняя ошибка сервера
+            type: string
+        type: object
+      status:
+        example: InternalServerError
+        type: string
+    type: object
+  swagger.NotFoundError:
+    properties:
+      response:
+        properties:
+          code:
+            example: 404
+            type: integer
+          message:
+            example: Данные не найдены
+            type: string
+        type: object
+      status:
+        example: NotFoundError
+        type: string
+    type: object
+  swagger.UnauthorizedError:
+    properties:
+      response:
+        properties:
+          code:
+            example: 401
+            type: integer
+          message:
+            example: Нет доступа или неверный токен
+            type: string
+        type: object
+      status:
+        example: Unauthorized
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+  description: Сервер лицензирования
+  title: LicenseService API
+  version: 1.0.0
+paths:
+  /admin/generate:
+    post:
+      consumes:
+      - application/json
+      description: Генерирует лицензию для системы
+      parameters:
+      - description: Админ токен
+        in: header
+        name: X-Admin-Token
+        required: true
+        type: string
+      - description: Данные для генерации лицензии
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/models.GenerateLicenseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Сгенерированная лицензия
+          schema:
+            $ref: '#/definitions/models.GenerateLicenseResponse'
+        "400":
+          description: Неверный формат запроса
+          schema:
+            $ref: '#/definitions/swagger.IncorrectFormatError'
+        "401":
+          description: Нет доступа
+          schema:
+            $ref: '#/definitions/swagger.UnauthorizedError'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/swagger.InternalServerError'
+      summary: Генерация лицензии
+      tags:
+      - Admin
+  /check:
+    post:
+      consumes:
+      - application/json
+      description: Проверяет лицензионный ключ и количество используемых объектов
+      parameters:
+      - description: Данные для проверки лицензии
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/models.CheckLicenseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Результат проверки лицензии
+          schema:
+            $ref: '#/definitions/models.CheckLicenseResponse'
+        "400":
+          description: Неверный формат запроса
+          schema:
+            $ref: '#/definitions/swagger.IncorrectFormatError'
+        "404":
+          description: Лицензия не найдена
+          schema:
+            $ref: '#/definitions/swagger.NotFoundError'
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            $ref: '#/definitions/swagger.InternalServerError'
+      summary: Проверка лицензии
+      tags:
+      - User
+swagger: "2.0"
